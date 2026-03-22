@@ -32,51 +32,22 @@ extern unsigned long lastTime;  // Last read time for gyro calculations
 
 // ====== FUNCTION DECLARATIONS ======
 
-/**
- * Initialize all sensor pins
- * Call this once in setup()
- */
 void initSensors();
 
-/**
- * Get distance to nearest obstacle using ultrasonic sensor
- * @return Distance in centimeters (0-200), or 0 if invalid
- */
 int getDistance();
 
-/**
- * Initialize the MPU6050 gyroscope
- * @return true if initialization successful, false if communication failed
- */
+int scanDistanceAtAngle(int angle);
+
 bool setupGyro();
 
-/**
- * Calibrate the gyroscope by measuring drift at rest
- * IMPORTANT: The car must be completely stationary during calibration!
- */
 void calibrateGyro();
 
-/**
- * Update the current angle based on gyroscope readings
- * MUST be called frequently for accurate angle tracking
- */
 void updateGyroAngle();
 
-/**
- * Reset the tracked angle to zero
- */
 void resetAngle();
 
-/**
- * Get the current tracked angle
- * @return Angle in degrees (-180 to +180)
- */
 float getAngle();
 
-/**
- * Read raw Z-axis gyroscope value
- * @return Raw 16-bit signed value from gyroscope
- */
 int16_t readGyroZ();
 
 #endif // SENSORS_H 

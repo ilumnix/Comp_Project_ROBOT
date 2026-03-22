@@ -6,12 +6,13 @@
  */
 
 #include "sensors.h"
+#include "motors.h"
 
 // ====== VARIABLES ======
 int16_t gyroZ;                // Raw gyro Z-axis reading
 float gyroZOffset = 0;        // Calibration offset
 float currentAngle = 0;       // Current angle in degrees
-unsigned long lastTime = 0;   // Last read time (shared with motors.cpp)
+unsigned long lastTime = 0;   // Last read time 
 
 // ====== INITIALIZATION ======
 
@@ -53,6 +54,16 @@ int getDistance() {
   
   return validReading;
 }
+
+int scanDistanceAtAngle(int angle) {
+  setServoAngle(angle);
+  delay(250);
+  int distance = getDistance();
+  centerServo();
+  delay(100);
+  return distance;
+}
+
 
 // ====== GYROSCOPE ======
 

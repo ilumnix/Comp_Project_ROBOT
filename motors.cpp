@@ -6,30 +6,25 @@
  */
 
 #include "motors.h"
-#include "sensors.h"  // Needed for gyro functions in precision turns
+#include "sensors.h"
 
 // ====== PRIVATE VARIABLES ======
-CRGB leds[NUM_LEDS];          // Current LED Color values
-Servo scanServo;              // Servo
-
-// ====== INITIALIZATION ======
+CRGB leds[NUM_LEDS];
+Servo scanServo;
+static float straightAngle = 0.0f;
 
 void initMotors() {
-  // setup LED
   FastLED.addLeds<NEOPIXEL, PIN_RBGLED>(leds, NUM_LEDS);
-  FastLED.setBrightness(50); // 0-255
+  FastLED.setBrightness(50);
   
-  // Motor pins
   pinMode(PWR_R, OUTPUT);
   pinMode(PWR_L, OUTPUT);
   pinMode(MTR_L, OUTPUT);
   pinMode(MTR_R, OUTPUT);
   pinMode(MTR_ENABLE, OUTPUT);
   
-  // Enable motor driver
   digitalWrite(MTR_ENABLE, HIGH);
 
-  // Initialize Servo motor
   scanServo.attach(SERVO);
   centerServo();
 }
@@ -41,11 +36,59 @@ void stopMotors() {
   analogWrite(PWR_L, 0);
 }
 
+void startGyroStraight(){
+  resetAngle();
+  lastTime = millis();
+  straightAngle = 0.0;
+  
+  static float lastError = 0;
+  static float integral = 0;
+  lastError = 0;
+  integral = 0;
+}
+
 void goStraight() {
-  analogWrite(PWR_R, StraightSpeedR);
-  analogWrite(PWR_L, StraightSpeedL);
+  updateGyroAngle();
+
+  int baseRight = 70;
+  int baseLeft = 70;
+
+  float error = getAngle() - straightAngle;
+
+  float deadZone = 1.0;
+  if (abs(error) < deadZone) {
+    error = 0;
+  }
+
+  static float lastError = 0;
+  static float integral = 0;
+
+  float a = 4.0;
+  float b = 0.08;   
+  float c = 2.0;
+
+  integral += error;
+  if (abs(integral) > 50) {
+    integral = (integral > 0) ? 50 : -50;
+  }
+
+  float total = error - lastError;
+  lastError = error;
+
+  int correction = (int)(a * error + b * integral + c * total);
+  correction = constrain(correction, -60, 60);
+
+  int rightSpeed = baseRight + correction;
+  int leftSpeed = baseLeft - correction;
+
+  rightSpeed = constrain(rightSpeed, 20, 255);
+  leftSpeed = constrain(leftSpeed, 20, 255);
+
   digitalWrite(MTR_R, HIGH);
   digitalWrite(MTR_L, HIGH);
+
+  analogWrite(PWR_R, rightSpeed);
+  analogWrite(PWR_L, leftSpeed);
 }
 
 void goBack() {
@@ -56,69 +99,221 @@ void goBack() {
 }
 
 void turnRight() {
-  analogWrite(PWR_R, TURN_SPEED);
-  analogWrite(PWR_L, TURN_SPEED);
-  digitalWrite(MTR_R, LOW);   
-  digitalWrite(MTR_L, HIGH);  
+  analogWrite(PWR_R, TURN_180_SPEED);
+  analogWrite(PWR_L, TURN_180_SPEED);
+  digitalWrite(MTR_R, HIGH);  
+  digitalWrite(MTR_L, LOW); 
 }
 
 void turnLeft() {
-  analogWrite(PWR_R, TURN_SPEED);
-  analogWrite(PWR_L, TURN_SPEED);
-  digitalWrite(MTR_R, HIGH);  
-  digitalWrite(MTR_L, LOW);   
+  analogWrite(PWR_R, TURN_180_SPEED);
+  analogWrite(PWR_L, TURN_180_SPEED);
+  digitalWrite(MTR_R, LOW);
+  digitalWrite(MTR_L, HIGH);
 }
 
 void turn180() {
-  // this function uses the gyroscope to do a precise 180 degree turn
-  
-  // reset the angle to zero so we know where we're starting from
   resetAngle();
-  lastTime = millis();  // record current time for gyro calculations
+  lastTime = millis();
   
   analogWrite(PWR_R, TURN_180_SPEED);
   analogWrite(PWR_L, TURN_180_SPEED);
-  digitalWrite(MTR_R, HIGH);  // right motor forward
-  digitalWrite(MTR_L, LOW);   // left motor backward
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, LOW);
   
-  // keep turning until we've rotated 175 degrees 
-  // the gyro tells exactly how far we've turned
   while (abs(getAngle()) < TURN_180_ANGLE) {
-    updateGyroAngle();  // constantly update the angle reading from gyro
+    updateGyroAngle();
     delay(10);
   }
   
-  // turned far enough, stop the motors
   stopMotors();
-  delay(500);  // pause for half a second to let everything settle
+  delay(500);
 }
 
 void turn90R() {
-  // does a 90 degree right turn using gyro feedback
-  // "R" stands for right turn
-  
-  // zero out the gyro angle before start turning
   resetAngle();
-  lastTime = millis();  // grab the current time for gyro math
+  lastTime = millis();
   
   analogWrite(PWR_R, TURN_180_SPEED);
   analogWrite(PWR_L, TURN_180_SPEED);
-  digitalWrite(MTR_R, HIGH);  // right motor goes forward
-  digitalWrite(MTR_L, LOW);   // left motor goes backward 
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, LOW);
   
-  // update the angle once before entering the loop
   updateGyroAngle();
  
-  // keep spinning until turned 89 degrees (basically 90)
-  // abs() because angle might be negative depending on turn direction
   while (abs(getAngle()) < 89) {
-    updateGyroAngle();  // keep reading gyro to track how far we've turned
+    updateGyroAngle();
   }
   
-  // done turning, update angle one last time and stop
   updateGyroAngle();
   stopMotors();
-  delay(500);  
+  delay(500);
+}
+
+void turn90L() {
+  resetAngle();
+  lastTime = millis();
+  
+  analogWrite(PWR_R, TURN_180_SPEED);
+  analogWrite(PWR_L, TURN_180_SPEED);
+  digitalWrite(MTR_R, LOW);
+  digitalWrite(MTR_L, HIGH);
+  
+  updateGyroAngle();
+ 
+  while (abs(getAngle()) < 85) {
+    updateGyroAngle();
+  }
+  
+  updateGyroAngle();
+  stopMotors();
+  delay(500);
+}
+
+// ====== LED PERSONALITY FUNCTIONS ======
+
+void robotHappy() {
+  for (int i = 0; i < 3; i++) {
+    leds[0] = CRGB::Green;
+    leds[1] = CRGB::Green;
+    FastLED.show();
+    delay(100);
+    leds[0] = CRGB::Black;
+    leds[1] = CRGB::Black;
+    FastLED.show();
+    delay(100);
+  }
+  
+  analogWrite(PWR_R, 80);
+  analogWrite(PWR_L, 80);
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, HIGH);
+  delay(200);
+  stopMotors();
+}
+
+void robotSad() {
+  for (int i = 0; i < 2; i++) {
+    leds[0] = CRGB::Red;
+    leds[1] = CRGB::Red;
+    FastLED.show();
+    delay(300);
+    leds[0] = CRGB::Black;
+    leds[1] = CRGB::Black;
+    FastLED.show();
+    delay(300);
+  }
+  
+  goBack();
+  delay(400);
+  stopMotors();
+  delay(200);
+  goBack();
+  delay(400);
+  stopMotors();
+  delay(200);
+  
+  analogWrite(PWR_R, 49.5);
+  analogWrite(PWR_L, 50);
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, HIGH);
+  delay(400);
+  stopMotors();
+  delay(200);
+
+  analogWrite(PWR_R, 49.5);
+  analogWrite(PWR_L, 50);
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, HIGH);
+  delay(400);
+  stopMotors();
+  delay(200);  
+  stopMotors();
+}
+
+void robotCrazy() {
+  for (int i = 0; i < 5; i++) {
+    leds[0] = CRGB::Cyan;
+    leds[1] = CRGB::Cyan;
+    FastLED.show();
+    delay(50);
+    leds[0] = CRGB::Yellow;
+    leds[1] = CRGB::Yellow;
+    FastLED.show();
+    delay(50);
+  }
+  leds[0] = CRGB::Black;
+  leds[1] = CRGB::Black;
+  FastLED.show();
+  
+  analogWrite(PWR_R, 120);
+  analogWrite(PWR_L, 120);
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, LOW);
+  delay(150);
+  digitalWrite(MTR_R, LOW);
+  digitalWrite(MTR_L, HIGH);
+  delay(150);
+  stopMotors();
+}
+
+void robotConfused() {
+  for (int i = 0; i < 4; i++) {
+    leds[0] = CRGB::Yellow;
+    leds[1] = CRGB::Yellow;
+    FastLED.show();
+    delay(100);
+    leds[0] = CRGB::Black;
+    leds[1] = CRGB::Black;
+    FastLED.show();
+    delay(100);
+  }
+  
+  analogWrite(PWR_R, 50);
+  analogWrite(PWR_L, 50);
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, HIGH);
+  delay(200);
+  stopMotors();
+  delay(200);
+  goBack();
+  delay(200);
+  stopMotors();
+}
+
+void robotDetermined() {
+  for (int i = 0; i < 3; i++) {
+    leds[0] = CRGB::Blue;
+    leds[1] = CRGB::Blue;
+    FastLED.show();
+    delay(150);
+    leds[0] = CRGB::Black;
+    leds[1] = CRGB::Black;
+    FastLED.show();
+    delay(100);
+  }
+  
+}
+
+void attemptEscape() {
+  stopMotors();
+  delay(100);
+  
+  goBack();
+  delay(800);
+  stopMotors();
+  delay(200);
+  turn180();
+  startGyroStraight();
+  
+  delay(500);
+  
+  if (getDistance() < WALL_THRESHOLD) {
+    turn90L();
+    startGyroStraight();
+  }
+  
+  stopMotors();
 }
 
 // ====== LED FUNCTIONS ======
@@ -143,7 +338,7 @@ void setServoAngle(int angle) {
 
   if (angle != lastAngle) {
     scanServo.write(angle);
-    delay(15);  // Allow servo to settle
+    delay(15);
     lastAngle = angle;
   }
 }

@@ -7,7 +7,7 @@
  * - Servo motor for ultrasonic sensor scanning
  * - RGB LEDs for status indication
  */
-
+ 
 #ifndef MOTORS_H
 #define MOTORS_H
 
@@ -26,9 +26,9 @@
 #define MTR_ENABLE 3          // Motor Driver Enable pin
 
 // ====== SPEED SETTINGS ======
-#define StraightSpeedR 31
-#define StraightSpeedL 31.5
-
+#define StraightSpeedR 49.4
+#define StraightSpeedL 50
+#define WALL_THRESHOLD 15
 #define SPEED_NORMAL 150
 #define SPEED_TURN 100
 #define LINE_THRESHOLD 900
@@ -45,69 +45,52 @@
 #define TURN_180_THRESHOLD 700
 #define TURN_180_ANGLE 175
 
+// ====== STUCK DETECTION ======
+#define STUCK_TIME_THRESHOLD 2000
+#define STUCK_DISTANCE_THRESHOLD 3
+
 // ====== FUNCTION DECLARATIONS ======
 
-/**
- * Initialize all motor pins, servo, and LEDs
- * Call this once in setup()
- */
 void initMotors();
 
-/**
- * Stop both motors immediately
- */
 void stopMotors();
 
-/**
- * Drive the car forward in a straight line
- */
 void goStraight();
 
-/**
- * Drive the car backward
- */
+void startGyroStraight();
+
+void goStraightGyro();
+
 void goBack();
 
-/**
- * Turn the car to the right
- */
 void turnRight();
 
-/**
- * Turn the car to the left
- */
 void turnLeft();
 
-/**
- * Execute a precise 180-degree turn using gyroscope feedback
- */
 void turn180();
 
-/**
- * Execute a precise 90-degree right turn using gyroscope feedback
- */
 void turn90R();
 
-/**
- * Turn on both LEDs with the specified color
- * @param color CRGB color value
- */
+void turn90L();
+
 void ledOn(CRGB color);
 
-/**
- * Turn off both LEDs
- */
 void ledOff();
 
-/**
- * Set the servo to a specific angle
- * @param angle Target angle in degrees (0-180)
- */
 void setServoAngle(int angle);
 
-/**
- * Center the servo (90 degrees)
- */
 void centerServo();
+
+void robotHappy();
+
+void robotSad();
+
+void robotCrazy();
+
+void robotConfused();
+
+void robotDetermined();
+
+void attemptEscape();
 
 #endif // MOTORS_H
