@@ -1,241 +1,282 @@
-/*
- * elegoo_smart_car.ino - Main Program
- * CSCI 1063U - Elegoo Smart Car V4.0
- *
- * Starter Code for motor, pin, && sensor setup
- * Provided to students for use && understanding
- */
+  /*
+  * elegoo_smart_car.ino - Main Program
+  * CSCI 1063U - Elegoo Smart Car V4.0
+  *
+  * Starter Code for motor, pin, && sensor setup
+  * Provided to students for use && understanding
+  */
 
-#include <Wire.h>
-#include <FastLED.h>
-#include <Servo.h>
-#include "sensors.h"
-#include "motors.h"
+  #include <Wire.h>
+  #include <FastLED.h>
+  #include <Servo.h>
+  #include "sensors.h"
+  #include "motors.h"
 
-#define BUTTON 2
+  #define BUTTON 2
 
-unsigned long stuckStartTime = 0;
-bool isStuck = false;
-unsigned long lastMotorCheckTime = 0;
-int stuckCounter = 0;
+  unsigned long stuckStartTime = 0;
+  bool isStuck = false;
+  unsigned long lastMotorCheckTime = 0;
+  int stuckCounter = 0;
 
-int lastChosenDirection = 0;
+  int lastTurnDirection = 1; 
+  static float lastAngle = 0;
+  static bool angleBaseSaved = false;
 
-extern unsigned long lastTime;
+  int lastDistance = 0;
+
+  extern unsigned long lastTime;
 
 
-void setup() {
-  // Initialize hardware modules
-  initMotors();
-  initSensors();
+  void setup() {
+    // Initialize hardware modules
+    initMotors();
+    initSensors();
 
-  // Button pin  
-  pinMode(BUTTON, INPUT_PULLUP);
-  
-  // Initialize serial communication
-  Serial.begin(9600);
+    // Button pin  
+    pinMode(BUTTON, INPUT_PULLUP);
+    
+    // Initialize serial communication
+    Serial.begin(9600);
 
-  for (int i = 0; i < 3; i++) {
-    ledOn(CRGB::Purple);
-    delay(200);
-    ledOff();
-    delay(200);
-  }
-
-  ledOn(CRGB::White);
-  while (digitalRead(BUTTON) == HIGH) {
-  }
-
-  delay(100);
-
-  if (!setupGyro()) {
-    ledOn(CRGB::Red);
-    while (true);
-  }
-
-  calibrateGyro();
-
-  startGyroStraight();  
-  ledOn(CRGB::Green);
-  delay(1000);
-}
-
-bool isDrivingStraight = false;
-
-void loop() {
-  digitalWrite(MTR_ENABLE, HIGH);
-  centerServo();
-
-  int distance = getDistance();
-  int leftValue = analogRead(LEFT);
-  int middleValue = analogRead(MIDDLE);
-  int rightValue = analogRead(RIGHT);
-
-  // stuck detect
-  if (isDrivingStraight) {
-    unsigned long now = millis();
-    if (now - lastMotorCheckTime > 800) {
-      float currentAngle = getAngle();
-      static float lastAngle = 0;
-      static int angleCheckCount = 0;
-      
-      if (angleCheckCount == 0) {
-        lastAngle = currentAngle;
-        angleCheckCount++;
-        Serial.print("Angle sample 1: ");
-        Serial.println(lastAngle);
-      } else {
-        float angleDifference = abs(currentAngle - lastAngle);
-        
-        Serial.print("Angle sample 2: ");
-        Serial.print(currentAngle);
-        Serial.print(" | Angle diff: ");
-        Serial.println(angleDifference);
-        
-        // Only trigger if angle difference is less than 1 degree (completely stalled)
-        if (angleDifference < 1.0) {
-          stuckCounter++;
-          Serial.print("Stuck count: ");
-          Serial.println(stuckCounter);
-          
-          //  3 consecutive checks showing no movement
-          if (stuckCounter >= 3) {
-            Serial.println("STUCK DETECTED - ESCAPING NOW");
-            isDrivingStraight = false;
-            isStuck = true;
-            
-            stopMotors();
-            delay(200);
-            ledOn(CRGB::Red);
-            robotConfused();
-            delay(500);
-            attemptEscape();
-            isStuck = false;
-            delay(500);
-            robotHappy();
-            delay(500);
-            
-            stuckCounter = 0;
-            angleCheckCount = 0;
-          }
-        } else {
-          stuckCounter = 0;
-        }
-        
-        lastAngle = currentAngle;
-        angleCheckCount = 0;
-      }
-      
-      lastMotorCheckTime = now;
+    for (int i = 0; i < 3; i++) {
+      ledOn(CRGB::Purple);
+      delay(200);
+      ledOff();
+      delay(200);
     }
-  }
 
-  if (distance < WALL_THRESHOLD && distance != 0) {
-    isDrivingStraight = false;
-    isStuck = false;
-    stuckCounter = 0;
+    ledOn(CRGB::White);
+    while (digitalRead(BUTTON) == HIGH) {
+    }
 
-    stopMotors();
-    delay(100);
-    ledOn(CRGB::Red);
-    robotSad();
-    delay(300);
-
-    goBack();
-    delay(1000);
-    stopMotors();
-    delay(200);
-
-    int rightDistance = scanDistanceAtAngle(0);
-    int leftDistance = scanDistanceAtAngle(180);
-
-    bool rightOpen = (rightDistance != 0 && rightDistance > WALL_THRESHOLD);
-    bool leftOpen = (leftDistance != 0 && leftDistance > WALL_THRESHOLD);
-
-    startGyroStraight();
-    goStraight();
-    delay(1000);
-    stopMotors();
     delay(100);
 
-    if (rightOpen && leftOpen) {
-      if (rightDistance > leftDistance) {
-        ledOn(CRGB::Blue);
-        robotDetermined();
-        delay(300);
-        turn90R();
-      } else if (rightDistance < leftDistance) {
-        ledOn(CRGB::Green);
-        robotCrazy();
-        delay(300);
-        turn90L();
-      } else {
-        ledOn(CRGB::Magenta);
-        robotDetermined();
-        delay(300);
-        turn90R();
-      }
-    } else if (rightOpen) {
-      ledOn(CRGB::Blue);
-      robotDetermined();
-      delay(300);
-      turn90R();
-    } else if (leftOpen) {
-      ledOn(CRGB::Green);
-      robotCrazy();
-      delay(300);
-      turn90L();
-    } else {
+    if (!setupGyro()) {
       ledOn(CRGB::Red);
-      robotConfused();
-      delay(500);
-      turn180();
-      robotHappy();
-      delay(300);
+      while (true);
     }
 
-    startGyroStraight();
-    delay(200);
+    calibrateGyro();
 
+    startGyroStraight();  
+    ledOn(CRGB::Green);
+    delay(1000);
   }
-  
-  else if (distance > WALL_THRESHOLD || distance == 0) {
-    isStuck = false;
-    ledOn(CRGB::Yellow);
 
-    if ((leftValue < LEFTCVALUE && middleValue < MIDDLECVALUE && rightValue < RIGHTCVALUE) ||
-        (leftValue > 950 && middleValue > 950 && rightValue > 950)) {
+  bool isDrivingStraight = false;
+
+  void loop() {
+    digitalWrite(MTR_ENABLE, HIGH);
+    centerServo();
+
+    int distance = getDistance();
+    int leftValue = analogRead(LEFT);
+    int middleValue = analogRead(MIDDLE);
+    int rightValue = analogRead(RIGHT);
+
+    // stuck detect
+    if (isDrivingStraight && !isStuck) {
+      unsigned long now = millis();
+
+      if (now - lastMotorCheckTime > 800) {
+        lastMotorCheckTime = now;
+
+        float currentAngle = getAngle();
+
+        if (!angleBaseSaved) {
+          // first check — save a baseline and come back next time
+          lastAngle = currentAngle;
+          angleBaseSaved = true;
+          Serial.print("baseline angle saved: ");
+          Serial.println(lastAngle);
+
+        } else {
+          // compare current angle to the baseline
+          float angleDifference = abs(currentAngle - lastAngle);
+
+          Serial.print("angle now: ");
+          Serial.print(currentAngle);
+          Serial.print("  diff: ");
+          Serial.println(angleDifference);
+
+          // update baseline for next check
+          lastAngle = currentAngle;
+
+          bool wallIsClose    = (distance != 0 && distance < WALL_THRESHOLD + 5);
+
+          bool angleNotMoving = (angleDifference < 2.0);
+          bool distanceNotChanging = abs(distance - lastDistance) < 3;
+
+          lastDistance = distance;
+
+          if (angleNotMoving && distanceNotChanging) {
+            stuckCounter++;
+            Serial.print("stuck counter: ");
+            Serial.println(stuckCounter);
+
+            if (stuckCounter >= 3) {
+              Serial.println("stuck! starting recovery...");
+
+              isStuck = true;
+              isDrivingStraight = false;
+
+              stopMotors();
+              delay(200);
+              ledOn(CRGB::Red);
+              delay(500);
+
+              attemptEscape();
+
+              // reset everything so we start clean after recovery
+              isStuck = false;
+              stuckCounter = 0;
+              angleBaseSaved = false;
+
+              delay(500);
+              delay(500);
+
+              startGyroStraight();
+            }
+
+          } else {
+            // robot is moving fine, reset the counter
+            stuckCounter = 0;
+          }
+        }
+      }
+    }
+
+
+    if (distance < WALL_THRESHOLD && distance != 0) {
 
       isDrivingStraight = false;
+      isStuck = false;
+      stuckCounter = 0;
+      angleBaseSaved = false;
 
-      ledOn(CRGB::Green);
-      resetAngle();
+      stopMotors();
+      delay(100);
+      ledOn(CRGB::Red);
+      delay(300);
+
+      // back up to get some room
       goBack();
-      delay(500);
-      turn90R();
+      delay(1000);
+      stopMotors();
+      delay(200);
+
+      int rightDistance = scanDistanceAtAngle(0);
+      int leftDistance  = scanDistanceAtAngle(180);
+
+      // bool rightOpen = (rightDistance != 0 && rightDistance > WALL_THRESHOLD);
+      // bool leftOpen  = (leftDistance  != 0 && leftDistance  > WALL_THRESHOLD);
+      const int OPEN_MARGIN = 5;
+
+      bool rightOpen = (rightDistance != 0 && rightDistance > WALL_THRESHOLD + OPEN_MARGIN);
+      bool leftOpen  = (leftDistance  != 0 && leftDistance  > WALL_THRESHOLD + OPEN_MARGIN);
+
+      int diff = rightDistance - leftDistance;
+            
       startGyroStraight();
-      delay(250);
+      goStraight();
+      delay(1000);
+      stopMotors();
+      delay(100);
 
-    } else if (leftValue < LEFTCVALUE) {
-      isDrivingStraight = false;
 
-      ledOn(CRGB::Green);
-      turnLeft();
 
-    } else if (rightValue < RIGHTCVALUE) {
-      isDrivingStraight = false;
+      if (rightOpen && leftOpen) {
 
-      ledOn(CRGB::Green);
-      turnRight();
+        if (abs(diff) > 10) {
+          if (diff > 0) {
+            ledOn(CRGB::Blue);
+            turn90R();
+            lastTurnDirection = 1;
+          } else {
+            ledOn(CRGB::Green);
+            turn90L();
+            lastTurnDirection = -1;
+          }
 
-    } else if (leftValue > LEFTCVALUE && middleValue > MIDDLECVALUE && rightValue > RIGHTCVALUE) {
+        } else {
+          if (lastTurnDirection == 1) {
+            ledOn(CRGB::Cyan);
+            turn90R();
+          } else {
+            ledOn(CRGB::Yellow);
+            turn90L();
+          }
+        }
 
-      if (!isDrivingStraight) {
-        startGyroStraight();
-        isDrivingStraight = true;
+      } else if (rightOpen) {
+        ledOn(CRGB::Blue);
+        turn90R();
+        lastTurnDirection = 1;
+
+      } else if (leftOpen) {
+        ledOn(CRGB::Green);
+        turn90L();
+        lastTurnDirection = -1;
+
+      } else {
+        ledOn(CRGB::Red);
+
+        if (lastTurnDirection == 1) {
+          turn180();
+          lastTurnDirection = -1;
+        } else {
+          turn180();
+          lastTurnDirection = 1;
+        }
       }
 
-      goStraight();
+      startGyroStraight();
+      delay(200);
+    }
+
+
+    else if (distance > WALL_THRESHOLD || distance == 0) {
+      isStuck = false;
+      ledOn(CRGB::Yellow);  
+
+      if ((leftValue < LEFTCVALUE && middleValue < MIDDLECVALUE && rightValue < RIGHTCVALUE) ||
+          (leftValue > 950 && middleValue > 950 && rightValue > 950)) {
+
+        isDrivingStraight = false;
+        angleBaseSaved = false;
+
+        ledOn(CRGB::Green);
+        resetAngle();
+        goBack();
+        delay(500);
+        turn90R();
+        startGyroStraight();
+        delay(250);
+
+      } else if (leftValue < LEFTCVALUE) {
+        isDrivingStraight = false;
+        angleBaseSaved = false;
+
+        ledOn(CRGB::Green);
+        turnLeft();
+
+      } else if (rightValue < RIGHTCVALUE) {
+        isDrivingStraight = false;
+        angleBaseSaved = false;
+
+        ledOn(CRGB::Green);
+        turnRight();
+
+      } else if (leftValue > LEFTCVALUE && middleValue > MIDDLECVALUE && rightValue > RIGHTCVALUE) {
+
+        if (!isDrivingStraight) {
+          startGyroStraight();
+          isDrivingStraight = true;
+          angleBaseSaved = false;
+        }
+
+        goStraight();
+      }
     }
   }
-}
