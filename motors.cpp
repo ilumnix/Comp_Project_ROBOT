@@ -40,11 +40,13 @@ void startGyroStraight(){
   resetAngle();
   lastTime = millis();
   straightAngle = 0.0;
-  
-  static float lastError = 0;
-  static float integral = 0;
-  lastError = 0;
-  integral = 0;
+}
+
+void stra(){
+  analogWrite(PWR_R,  MOTOR_SPEED);
+  analogWrite(PWR_L, MOTOR_SPEED);
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, HIGH);
 }
 
 void goStraight() {
@@ -63,19 +65,19 @@ void goStraight() {
   static float lastError = 0;
   static float integral = 0;
 
-  float a = 4.0;
-  float b = 0.08;   
-  float c = 2.0;
+  float Kp = 4.0;
+  float Ki = 0.08;   
+  float Kd = 2.0;
 
   integral += error;
   if (abs(integral) > 50) {
     integral = (integral > 0) ? 50 : -50;
   }
 
-  float total = error - lastError;
+  float derivative = error - lastError;
   lastError = error;
 
-  int correction = (int)(a * error + b * integral + c * total);
+  int correction = (int)(Kp * error + Ki * integral + Kd * derivative);
   correction = constrain(correction, -60, 60);
 
   int rightSpeed = baseRight + correction;
@@ -91,6 +93,35 @@ void goStraight() {
   analogWrite(PWR_L, leftSpeed);
 }
 
+void linestra(){
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, HIGH);
+  analogWrite(PWR_R, 30);
+  analogWrite(PWR_L, 30);
+}
+
+void celebrate() {
+  analogWrite(PWR_R, 150);
+  analogWrite(PWR_L, 150);
+  digitalWrite(MTR_R, HIGH);
+  digitalWrite(MTR_L, LOW);
+  ledOn(CRGB::Green);
+  delay(2500);
+
+  digitalWrite(MTR_R, LOW);
+  digitalWrite(MTR_L, HIGH);
+  ledOn(CRGB::Blue);
+  delay(2500);
+
+  stopMotors();
+  for (int i = 0; i < 5; i++) {
+    ledOn(CRGB::Yellow);
+    delay(150);
+    ledOff();
+    delay(150);
+  }
+}
+
 void goBack() {
   analogWrite(PWR_R, MOTOR_SPEED);
   analogWrite(PWR_L, MOTOR_SPEED);
@@ -99,15 +130,15 @@ void goBack() {
 }
 
 void turnRight() {
-  analogWrite(PWR_R, TURN_180_SPEED);
-  analogWrite(PWR_L, TURN_180_SPEED);
+  analogWrite(PWR_R, SPEED_TURN);
+  analogWrite(PWR_L, SPEED_TURN);
   digitalWrite(MTR_R, HIGH);  
   digitalWrite(MTR_L, LOW); 
 }
 
 void turnLeft() {
-  analogWrite(PWR_R, TURN_180_SPEED);
-  analogWrite(PWR_L, TURN_180_SPEED);
+  analogWrite(PWR_R, SPEED_TURN);
+  analogWrite(PWR_L, SPEED_TURN);
   digitalWrite(MTR_R, LOW);
   digitalWrite(MTR_L, HIGH);
 }
@@ -292,7 +323,6 @@ void robotDetermined() {
     FastLED.show();
     delay(100);
   }
-  
 }
 
 void attemptEscape() {
