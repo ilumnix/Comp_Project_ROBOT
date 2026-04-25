@@ -26,28 +26,13 @@
 #define MTR_ENABLE 3          // Motor Driver Enable pin
 
 // ====== SPEED SETTINGS ======
-#define StraightSpeedR 49.4
-#define StraightSpeedL 50
-#define WALL_THRESHOLD 15
-#define SPEED_NORMAL 150
-#define SPEED_TURN 100
-#define LINE_THRESHOLD 900
-
+#define WALL_THRESHOLD 8
+#define SPEED_TURN 60
 #define MOTOR_SPEED 50
-#define TURN_SPEED 50
-
-// ====== DELAY SETTINGS ======
-#define LOOP_DELAY 75
-#define TURN_DELAY 20
 
 // ====== TURN 180 SETTINGS ======
 #define TURN_180_SPEED 100
-#define TURN_180_THRESHOLD 700
 #define TURN_180_ANGLE 175
-
-// ====== STUCK DETECTION ======
-#define STUCK_TIME_THRESHOLD 2000
-#define STUCK_DISTANCE_THRESHOLD 3
 
 // ====== FUNCTION DECLARATIONS ======
 
@@ -58,8 +43,6 @@ void stopMotors();
 void goStraight();
 
 void startGyroStraight();
-
-void goStraightGyro();
 
 void goBack();
 
@@ -73,9 +56,13 @@ void turn90R();
 
 void turn90L();
 
+void linestra();
+
 void ledOn(CRGB color);
 
 void ledOff();
+
+void stra();
 
 void setServoAngle(int angle);
 
@@ -92,5 +79,7 @@ void robotConfused();
 void robotDetermined();
 
 void attemptEscape();
+
+void celebrate();
 
 #endif // MOTORS_H
