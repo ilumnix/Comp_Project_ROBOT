@@ -23,9 +23,9 @@
 #define GYRO 0x68             // MPU6050 I2C Address
 
 // ====== LINE SENSOR THRESHOLDS ======
-#define LEFTCVALUE 400
-#define MIDDLECVALUE 300
-#define RIGHTCVALUE 400
+#define LEFTCVALUE 790
+#define MIDDLECVALUE 790
+#define RIGHTCVALUE 790
 
 // ====== SHARED VARIABLES ======
 extern unsigned long lastTime;  // Last read time for gyro calculations
