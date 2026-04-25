@@ -5,6 +5,7 @@ CSCI 1063U Robotics Project
 Overview
 
 This is a robot that is coded to go through a maze, automated. It has three infrared sensors for line tracking and an ultrasonic distance sensor to detect walls. The robot is also equipped with a gyroscope which allows precise turnings.
+It has functions capable of solving mazes that is made with walls, white lines, and black lines. It also has a decision-making features for deciding which turns to take based on how close are the walls to the robot.
 
 Structure
 
